@@ -1,12 +1,13 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import AppShell from './components/layout/AppShell';
-import HomePage from './pages/HomePage';
-import SelectionPage from './pages/SelectionPage';
-import DiscoveryPage from './pages/DiscoveryPage';
+import UploadPage from './pages/UploadPage';
+import AncestorInfoPage from './pages/AncestorInfoPage';
+import CandidatesPage from './pages/CandidatesPage';
 import GeneratingPage from './pages/GeneratingPage';
 import StoryPage from './pages/StoryPage';
 import GalleryPage from './pages/GalleryPage';
+import AccountGatePage from './pages/AccountGatePage';
 
 export default function App() {
   return (
@@ -14,12 +15,13 @@ export default function App() {
       <AppProvider>
         <AppShell>
           <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/select" element={<SelectionPage />} />
-            <Route path="/discover" element={<DiscoveryPage />} />
+            <Route path="/"           element={<UploadPage />} />
+            <Route path="/ancestor"   element={<AncestorInfoPage />} />
+            <Route path="/candidates" element={<CandidatesPage />} />
             <Route path="/generating" element={<GeneratingPage />} />
-            <Route path="/story" element={<StoryPage />} />
-            <Route path="/gallery" element={<GalleryPage />} />
+            <Route path="/story"      element={<StoryPage />} />
+            <Route path="/gallery"    element={<GalleryPage />} />
+            <Route path="/account"    element={<AccountGatePage />} />
           </Routes>
         </AppShell>
       </AppProvider>

@@ -3,8 +3,8 @@ import { useApp } from '../context/AppContext';
 export function useGallery() {
   const { state, dispatch } = useApp();
 
-  function saveStory() {
-    dispatch({ type: 'SAVE_STORY' });
+  function saveStory(story) {
+    dispatch({ type: 'SAVE_STORY', story });
   }
 
   function loadSavedStory(story) {
@@ -12,7 +12,7 @@ export function useGallery() {
   }
 
   return {
-    savedStories: state.savedStories,
+    publishedStories: state.publishedStories,
     saveStory,
     loadSavedStory,
   };

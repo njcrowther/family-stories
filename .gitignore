@@ -1,5 +1,10 @@
 .env
 node_modules/
-data/memories/*.pdf
 dist/
 .DS_Store
+
+# Uploaded documents (Phase I uses in-memory, not persisted to disk)
+data/memories/
+
+# Supabase local dev
+.supabase/

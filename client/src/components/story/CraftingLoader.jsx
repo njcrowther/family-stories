@@ -8,7 +8,7 @@ const MESSAGES = [
   'Almost ready…',
 ];
 
-export default function CraftingLoader({ ancestorName }) {
+export default function CraftingLoader({ ancestorName, subtitle, currentTitle }) {
   const [messageIndex, setMessageIndex] = useState(0);
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export default function CraftingLoader({ ancestorName }) {
 
   return (
     <div className="flex flex-col items-center justify-center py-24 px-4 text-center">
-      {/* Animated book / quill icon */}
+      {/* Animated quill icon */}
       <div className="relative w-24 h-24 mb-8">
         <div className="absolute inset-0 rounded-full bg-parchment-100 animate-pulse-slow" />
         <div className="absolute inset-0 flex items-center justify-center">
@@ -34,14 +34,24 @@ export default function CraftingLoader({ ancestorName }) {
         </p>
       )}
 
-      <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-bark-900 mb-4">
+      <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-bark-900 mb-2">
         Crafting your story
       </h2>
+
+      {currentTitle && (
+        <p className="font-serif text-base text-parchment-600 italic mb-1">
+          "{currentTitle}"
+        </p>
+      )}
+
+      {subtitle && (
+        <p className="font-sans text-xs text-bark-400 mb-4">{subtitle}</p>
+      )}
 
       {/* Cycling message */}
       <p
         key={messageIndex}
-        className="font-sans text-base text-bark-500 animate-fade-in"
+        className="font-sans text-base text-bark-500 animate-fade-in mt-2"
       >
         {MESSAGES[messageIndex]}
       </p>

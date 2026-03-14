@@ -1,112 +1,138 @@
 import { createContext, useContext, useReducer, useEffect } from 'react';
 
-const GALLERY_KEY = 'familystories_gallery';
+// ─── Session ID ───────────────────────────────────────────────────────────────
+
+function getOrCreateSessionId() {
+  let id = localStorage.getItem('familystories_session_id');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('familystories_session_id', id);
+  }
+  return id;
+}
+
+// v2 key avoids loading old prototype data (shape changed: body→content, momentTitle→title)
+const GALLERY_KEY = 'familystories_gallery_v2';
+
+// ─── Initial state ────────────────────────────────────────────────────────────
 
 const initialState = {
-  // Search
-  searchQuery: '',
-  searchResults: [],
+  sessionId: getOrCreateSessionId(),
 
-  // Selection
-  selectedAncestor: null,
+  // Step 1: Upload
+  documents: [],
 
-  // Discovery
-  moments: [],
-  selectedMoment: null,
-  storyType: 'event',
+  // Step 2: Ancestor
+  ancestor: null,
 
-  // Generation / Story
+  // Step 3: Candidates
+  candidates: [],
+  selectedCandidateIds: [],
+
+  // Steps 4+5: Generation + Story
   streamedStory: '',
-  isGenerating: false,
-  currentStoryMeta: null, // { ancestorName, momentTitle, storyType }
+  isStreaming: false,
+  currentStoryMeta: null, // { title, storyType, ancestorName, storyId }
 
-  // Gallery
-  savedStories: [],
+  // Gallery (localStorage)
+  publishedStories: [],
 };
+
+// ─── Reducer ──────────────────────────────────────────────────────────────────
 
 function reducer(state, action) {
   switch (action.type) {
-    case 'SET_SEARCH_QUERY':
-      return { ...state, searchQuery: action.query };
 
-    case 'SET_SEARCH_RESULTS':
-      return { ...state, searchResults: action.results };
+    // Documents
+    case 'ADD_DOCUMENT':
+      return { ...state, documents: [...state.documents, action.document] };
+    case 'UPDATE_DOCUMENT': {
+      const docs = state.documents.map(d =>
+        d.id === action.id ? { ...d, ...action.fields } : d
+      );
+      return { ...state, documents: docs };
+    }
+    case 'SET_DOCUMENTS':
+      return { ...state, documents: action.documents };
 
-    case 'SELECT_ANCESTOR':
+    // Ancestor
+    case 'SET_ANCESTOR':
+      return { ...state, ancestor: action.ancestor };
+
+    // Candidates
+    case 'SET_CANDIDATES':
+      return { ...state, candidates: action.candidates };
+    case 'UPDATE_CANDIDATE': {
+      const cs = state.candidates.map(c =>
+        c.id === action.id ? { ...c, ...action.fields } : c
+      );
+      return { ...state, candidates: cs };
+    }
+    case 'TOGGLE_CANDIDATE': {
+      const id = action.id;
+      const selected = state.selectedCandidateIds.includes(id)
+        ? state.selectedCandidateIds.filter(x => x !== id)
+        : [...state.selectedCandidateIds, id];
+      return { ...state, selectedCandidateIds: selected };
+    }
+    case 'SET_SELECTED_CANDIDATES':
+      return { ...state, selectedCandidateIds: action.ids };
+
+    // Generation / streaming
+    case 'START_STREAM':
       return {
         ...state,
-        selectedAncestor: action.ancestor,
-        moments: [],
-        selectedMoment: null,
-        streamedStory: '',
-        storyType: 'event',
-      };
-
-    case 'SET_MOMENTS':
-      return { ...state, moments: action.moments };
-
-    case 'SELECT_MOMENT':
-      return { ...state, selectedMoment: action.moment };
-
-    case 'SET_STORY_TYPE':
-      return { ...state, storyType: action.storyType };
-
-    case 'START_GENERATION':
-      return {
-        ...state,
-        isGenerating: true,
+        isStreaming: true,
         streamedStory: '',
         currentStoryMeta: action.meta,
       };
-
     case 'APPEND_STORY_DELTA':
       return { ...state, streamedStory: state.streamedStory + action.delta };
+    case 'STREAM_COMPLETE':
+      return { ...state, isStreaming: false };
 
-    case 'GENERATION_COMPLETE':
-      return { ...state, isGenerating: false };
-
+    // Gallery
     case 'SAVE_STORY': {
       const story = {
-        id: `story-${Date.now()}`,
-        ancestorName: state.currentStoryMeta?.ancestorName || state.selectedAncestor?.name || 'Unknown',
-        storyType: state.currentStoryMeta?.storyType || state.storyType,
-        momentTitle: state.currentStoryMeta?.momentTitle || state.selectedMoment?.title || '',
-        body: state.streamedStory,
+        id: action.story.id || `story-${Date.now()}`,
+        title: action.story.title || state.currentStoryMeta?.title || '',
+        ancestorName: action.story.ancestorName || state.ancestor?.name || '',
+        storyType: action.story.storyType || state.currentStoryMeta?.storyType || 'event',
+        content: action.story.content || state.streamedStory,
+        images: action.story.images || [],
         savedAt: new Date().toISOString(),
       };
-      const updated = [story, ...state.savedStories];
-      try {
-        localStorage.setItem(GALLERY_KEY, JSON.stringify(updated));
-      } catch (e) {}
-      return { ...state, savedStories: updated };
+      const updated = [story, ...state.publishedStories.filter(s => s.id !== story.id)];
+      try { localStorage.setItem(GALLERY_KEY, JSON.stringify(updated)); } catch {}
+      return { ...state, publishedStories: updated };
     }
-
     case 'LOAD_GALLERY': {
       try {
         const raw = localStorage.getItem(GALLERY_KEY);
-        const stories = raw ? JSON.parse(raw) : [];
-        return { ...state, savedStories: stories };
-      } catch (e) {
+        return { ...state, publishedStories: raw ? JSON.parse(raw) : [] };
+      } catch {
         return state;
       }
     }
-
     case 'LOAD_SAVED_STORY':
       return {
         ...state,
-        streamedStory: action.story.body,
+        streamedStory: action.story.content || '',
+        isStreaming: false,
         currentStoryMeta: {
-          ancestorName: action.story.ancestorName,
-          momentTitle: action.story.momentTitle,
+          title: action.story.title,
           storyType: action.story.storyType,
+          ancestorName: action.story.ancestorName,
+          storyId: action.story.id,
         },
-        isGenerating: false,
       };
 
     default:
       return state;
   }
 }
+
+// ─── Context ──────────────────────────────────────────────────────────────────
 
 const AppContext = createContext(null);
 

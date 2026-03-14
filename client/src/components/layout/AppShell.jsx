@@ -2,29 +2,41 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 
 const BACK_MAP = {
-  '/select':     '/',
-  '/discover':   '/select',
-  '/generating': '/discover',
-  '/story':      '/discover',
+  '/ancestor':   '/',
+  '/candidates': '/ancestor',
+  '/generating': '/candidates',
+  '/story':      '/candidates',
   '/gallery':    '/',
 };
 
 const PAGE_TITLES = {
   '/':           null,
-  '/select':     'Choose an Ancestor',
-  '/discover':   'Discover Stories',
+  '/ancestor':   'Ancestor Info',
+  '/candidates': 'Story Candidates',
   '/generating': 'Crafting Your Story',
   '/story':      'Your Story',
-  '/gallery':    'Story Gallery',
+  '/gallery':    'Story Library',
+  '/account':    'Create Account',
 };
+
+// Pages where the AppShell chrome is hidden (full-screen layouts)
+const BARE_PAGES = ['/account'];
 
 export default function AppShell({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { state } = useApp();
+
   const backPath = BACK_MAP[location.pathname];
   const pageTitle = PAGE_TITLES[location.pathname];
   const isHome = location.pathname === '/';
+  const isBare = BARE_PAGES.includes(location.pathname);
+
+  if (isBare) {
+    return <div className="min-h-screen flex flex-col bg-parchment-50">{children}</div>;
+  }
+
+  const galleryCount = state.publishedStories.length;
 
   return (
     <div className="min-h-screen flex flex-col bg-parchment-50">
@@ -54,7 +66,7 @@ export default function AppShell({ children }) {
             )}
           </Link>
 
-          {/* Page title (centered on desktop) */}
+          {/* Page title (centered) */}
           {pageTitle && (
             <span className="font-sans text-sm font-medium text-bark-500 absolute left-1/2 -translate-x-1/2">
               {pageTitle}
@@ -69,9 +81,9 @@ export default function AppShell({ children }) {
               <rect x="2" y="9" width="5" height="5" rx="1" />
               <rect x="9" y="9" width="5" height="5" rx="1" />
             </svg>
-            {state.savedStories.length > 0 && (
+            {galleryCount > 0 && (
               <span className="ml-0.5 bg-parchment-300 text-bark-700 text-xs font-medium rounded-full w-5 h-5 flex items-center justify-center">
-                {state.savedStories.length}
+                {galleryCount}
               </span>
             )}
           </Link>

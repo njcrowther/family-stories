@@ -1,32 +1,68 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useGallery } from '../hooks/useGallery';
 import StoryDisplay from '../components/story/StoryDisplay';
 
 export default function StoryPage() {
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const { saveStory } = useGallery();
   const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
+  const [generatingImages, setGeneratingImages] = useState(false);
+  const [images, setImages] = useState([]);
 
   const meta = state.currentStoryMeta;
   const story = state.streamedStory;
-  const isStreaming = state.isGenerating;
+  const isStreaming = state.isStreaming;
+
+  // Fetch images for current story if it has a storyId
+  useEffect(() => {
+    if (meta?.storyId && !isStreaming && story.length > 50) {
+      generateImages(meta.storyId);
+    }
+  }, [meta?.storyId, isStreaming]);
+
+  async function generateImages(storyId) {
+    setGeneratingImages(true);
+    try {
+      const res = await fetch('/api/images/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-ID': state.sessionId,
+        },
+        body: JSON.stringify({ storyId, count: 2 }),
+      });
+      const { images: imgs } = await res.json();
+      setImages(imgs || []);
+    } catch (err) {
+      console.error('[StoryPage] Image generation failed:', err);
+    } finally {
+      setGeneratingImages(false);
+    }
+  }
 
   if (!story && !isStreaming) {
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 text-center">
-        <p className="font-sans text-bark-400">No story yet. Go back and generate one.</p>
-        <button onClick={() => navigate('/')} className="btn-ghost mt-4">
-          Start over
+        <p className="font-sans text-bark-400">No story to show. Go back to generate one.</p>
+        <button onClick={() => navigate('/candidates')} className="btn-ghost mt-4">
+          Browse Candidates
         </button>
       </div>
     );
   }
 
   function handleSave() {
-    saveStory();
+    saveStory({
+      id: meta?.storyId,
+      title: meta?.title,
+      ancestorName: meta?.ancestorName,
+      storyType: meta?.storyType,
+      content: story,
+      images,
+    });
     setSaved(true);
   }
 
@@ -41,16 +77,16 @@ export default function StoryPage() {
             {storyTypeLabel} · {meta.ancestorName}
           </p>
         )}
-        {meta?.momentTitle && (
+        {meta?.title && (
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-bark-900 leading-tight">
-            {meta.momentTitle}
+            {meta.title}
           </h1>
         )}
         <div className="mt-4 h-px bg-gradient-to-r from-transparent via-parchment-300 to-transparent" />
       </div>
 
-      {/* Story body */}
-      <StoryDisplay story={story} isStreaming={isStreaming} />
+      {/* Story body with images */}
+      <StoryDisplay story={story} isStreaming={isStreaming} images={images} generatingImages={generatingImages} />
 
       {/* Actions */}
       {!isStreaming && story.length > 50 && (
@@ -72,18 +108,12 @@ export default function StoryPage() {
             </div>
           )}
 
-          <button
-            onClick={() => navigate('/gallery')}
-            className="btn-ghost"
-          >
+          <button onClick={() => navigate('/gallery')} className="btn-ghost">
             View Gallery
           </button>
 
-          <button
-            onClick={() => navigate('/discover')}
-            className="btn-ghost"
-          >
-            Try Another Story
+          <button onClick={() => navigate('/candidates')} className="btn-ghost">
+            Browse More Stories
           </button>
         </div>
       )}

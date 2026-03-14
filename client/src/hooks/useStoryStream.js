@@ -1,21 +1,23 @@
 import { useRef } from 'react';
+import { useApp } from '../context/AppContext';
 
 export function useStoryStream() {
+  const { state } = useApp();
   const abortRef = useRef(null);
 
-  async function startStream({ ancestorId, momentId, storyType }, onDelta, onDone, onError) {
-    // Abort any in-flight stream
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
+  async function startStream({ candidateId }, onDelta, onDone, onError) {
+    if (abortRef.current) abortRef.current.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
-      const response = await fetch('/api/generate', {
+      const response = await fetch('/api/stories/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ancestorId, momentId, storyType }),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-ID': state.sessionId,
+        },
+        body: JSON.stringify({ candidateId }),
         signal: controller.signal,
       });
 
@@ -34,29 +36,27 @@ export function useStoryStream() {
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
-        buffer = lines.pop(); // keep incomplete last line
+        buffer = lines.pop();
 
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue;
           const raw = line.slice(6).trim();
-          if (raw === '[DONE]') {
-            onDone();
-            return;
-          }
           try {
-            const { delta, error } = JSON.parse(raw);
+            const { delta, done: isDone, storyId, story, error } = JSON.parse(raw);
             if (error) throw new Error(error);
             if (delta) onDelta(delta);
+            if (isDone) {
+              onDone({ storyId, story });
+              return;
+            }
           } catch (parseErr) {
             // ignore malformed SSE lines
           }
         }
       }
-      onDone();
+      onDone({});
     } catch (err) {
-      if (err.name !== 'AbortError') {
-        onError(err);
-      }
+      if (err.name !== 'AbortError') onError(err);
     }
   }
 

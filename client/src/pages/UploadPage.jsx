@@ -21,6 +21,14 @@ export default function UploadPage() {
   const [dragging, setDragging] = useState(false);
   const [uploadError, setUploadError] = useState(null);
 
+  if (!state.sessionReady) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="w-6 h-6 rounded-full border-2 border-parchment-300 border-t-parchment-600 animate-spin" />
+      </div>
+    );
+  }
+
   const anyProcessing = documents.some(d =>
     ['uploading', 'processing', 'extracting'].includes(d.parseStatus)
   );

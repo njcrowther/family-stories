@@ -20,6 +20,7 @@ const GALLERY_KEY = 'familystories_gallery_v2';
 const initialState = {
   // Use localStorage UUID initially; replaced with Supabase user.id once anon session resolves
   sessionId: getLocalSessionId(),
+  sessionReady: !supabase, // true immediately if Supabase not configured
 
   // Step 1: Upload
   documents: [],
@@ -48,6 +49,8 @@ function reducer(state, action) {
     // Session
     case 'SET_SESSION_ID':
       return { ...state, sessionId: action.sessionId };
+    case 'SET_SESSION_READY':
+      return { ...state, sessionReady: true };
 
     // Documents
     case 'ADD_DOCUMENT':
@@ -169,6 +172,8 @@ export function AppProvider({ children }) {
         }
       } catch (err) {
         console.warn('[auth] Anonymous sign-in failed, using local session ID:', err.message);
+      } finally {
+        dispatch({ type: 'SET_SESSION_READY' });
       }
     }
 

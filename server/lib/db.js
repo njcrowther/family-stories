@@ -22,6 +22,8 @@ const CAMEL_TO_SNAKE = {
   deathYear: 'death_year',
   photoUrl: 'photo_url',
   fsPid: 'fs_pid',
+  fileName: 'file_name',
+  fileType: 'file_type',
   parseStatus: 'parse_status',
   rawText: 'raw_text',
   storyType: 'story_type',

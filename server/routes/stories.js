@@ -88,7 +88,7 @@ router.post('/generate', async (req, res) => {
           images: [],
           createdAt: new Date().toISOString(),
         });
-        await db.updateCandidate(sessionId, candidateId, { status: 'generated', storyId: story.id });
+        await db.updateCandidate(sessionId, candidateId, { status: 'generated' });
         res.write(`data: ${JSON.stringify({ done: true, storyId: story.id, story })}\n\n`);
       } catch (err) {
         console.error('[stories] Failed to save story:', err);

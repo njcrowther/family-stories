@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const store = require('../lib/store');
+const db = require('../lib/db');
 const { generateStoryImages } = require('../lib/imageGenerator');
 
 // POST /api/images/generate — generate DALL-E 3 images for a story
@@ -12,14 +12,14 @@ router.post('/generate', async (req, res) => {
   const { storyId, count = 2 } = req.body;
   if (!storyId) return res.status(400).json({ error: 'Missing storyId' });
 
-  const story = store.getStory(sessionId, storyId);
-  if (!story) return res.status(404).json({ error: 'Story not found' });
-
-  const ancestor = store.getAncestor(sessionId);
-
   try {
+    const story = await db.getStory(sessionId, storyId);
+    if (!story) return res.status(404).json({ error: 'Story not found' });
+
+    const ancestor = await db.getAncestor(sessionId);
+
     const images = await generateStoryImages(story, ancestor, Math.min(count, 3));
-    store.updateStory(sessionId, storyId, { images });
+    await db.updateStory(sessionId, storyId, { images });
     res.json({ images });
   } catch (err) {
     console.error('[images] Generation error:', err);

@@ -6,8 +6,17 @@ const cors = require('cors');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+const ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  process.env.CLIENT_ORIGIN, // set to your Vercel URL in Railway env vars
+].filter(Boolean);
+
 app.use(cors({
-  origin: 'http://localhost:5173',
+  origin: (origin, cb) => {
+    // Allow requests with no origin (curl, Postman) and any allowed origin
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    cb(new Error(`CORS: origin ${origin} not allowed`));
+  },
   allowedHeaders: ['Content-Type', 'X-Session-ID'],
 }));
 app.use(express.json());

@@ -1,8 +1,9 @@
 import { createContext, useContext, useReducer, useEffect } from 'react';
+import { supabase } from '../lib/supabaseClient';
 
 // ─── Session ID ───────────────────────────────────────────────────────────────
 
-function getOrCreateSessionId() {
+function getLocalSessionId() {
   let id = localStorage.getItem('familystories_session_id');
   if (!id) {
     id = crypto.randomUUID();
@@ -17,7 +18,8 @@ const GALLERY_KEY = 'familystories_gallery_v2';
 // ─── Initial state ────────────────────────────────────────────────────────────
 
 const initialState = {
-  sessionId: getOrCreateSessionId(),
+  // Use localStorage UUID initially; replaced with Supabase user.id once anon session resolves
+  sessionId: getLocalSessionId(),
 
   // Step 1: Upload
   documents: [],
@@ -42,6 +44,10 @@ const initialState = {
 
 function reducer(state, action) {
   switch (action.type) {
+
+    // Session
+    case 'SET_SESSION_ID':
+      return { ...state, sessionId: action.sessionId };
 
     // Documents
     case 'ADD_DOCUMENT':
@@ -140,7 +146,33 @@ export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
   useEffect(() => {
+    // Load gallery from localStorage
     dispatch({ type: 'LOAD_GALLERY' });
+
+    // Initialize Supabase anonymous session if configured
+    if (!supabase) return;
+
+    async function initSession() {
+      try {
+        // Reuse existing session if one is already active
+        const { data: { session } } = await supabase.auth.getSession();
+
+        if (session?.user) {
+          dispatch({ type: 'SET_SESSION_ID', sessionId: session.user.id });
+          localStorage.setItem('familystories_session_id', session.user.id);
+        } else {
+          // Create a new anonymous session
+          const { data, error } = await supabase.auth.signInAnonymously();
+          if (error) throw error;
+          dispatch({ type: 'SET_SESSION_ID', sessionId: data.user.id });
+          localStorage.setItem('familystories_session_id', data.user.id);
+        }
+      } catch (err) {
+        console.warn('[auth] Anonymous sign-in failed, using local session ID:', err.message);
+      }
+    }
+
+    initSession();
   }, []);
 
   return (

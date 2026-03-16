@@ -1,21 +1,25 @@
 const express = require('express');
 const router = express.Router();
 const { randomUUID } = require('crypto');
-const store = require('../lib/store');
+const db = require('../lib/db');
 const { extractPidFromUrl, scrapeFamilySearchPerson } = require('../lib/fsScaper');
 
 // GET /api/ancestors — get current ancestor for session
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const sessionId = req.headers['x-session-id'];
   if (!sessionId) return res.status(400).json({ error: 'Missing X-Session-ID header' });
 
-  const ancestor = store.getAncestor(sessionId);
-  res.json({ ancestor });
+  try {
+    const ancestor = await db.getAncestor(sessionId);
+    res.json({ ancestor });
+  } catch (err) {
+    console.error('[ancestors] GET error:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // POST /api/ancestors — create or replace ancestor
 // Body: { name, birthYear, deathYear, relationship, fsUrl }
-// If fsUrl is provided, attempt to scrape FamilySearch data first.
 router.post('/', async (req, res) => {
   const sessionId = req.headers['x-session-id'];
   if (!sessionId) return res.status(400).json({ error: 'Missing X-Session-ID header' });
@@ -43,35 +47,42 @@ router.post('/', async (req, res) => {
     }
   }
 
-  // Merge scraped data with manual fields (manual fields take precedence if provided)
-  const ancestor = store.setAncestor(sessionId, {
-    id: randomUUID(),
-    name: name || scraped?.name || '',
-    birthYear: birthYear || scraped?.birthYear || '',
-    deathYear: deathYear || scraped?.deathYear || '',
-    relationship: relationship || '',
-    photoUrl: scraped?.photoUrl || null,
-    fsPid: fsPid || null,
-    createdAt: new Date().toISOString(),
-  });
+  try {
+    const ancestor = await db.setAncestor(sessionId, {
+      id: randomUUID(),
+      name: name || scraped?.name || '',
+      birthYear: birthYear || scraped?.birthYear || '',
+      deathYear: deathYear || scraped?.deathYear || '',
+      relationship: relationship || '',
+      photoUrl: scraped?.photoUrl || null,
+      fsPid: fsPid || null,
+      createdAt: new Date().toISOString(),
+    });
 
-  res.json({
-    ancestor,
-    scraped: scraped ? { success: true } : null,
-    scrapeError,
-  });
+    res.json({
+      ancestor,
+      scraped: scraped ? { success: true } : null,
+      scrapeError,
+    });
+  } catch (err) {
+    console.error('[ancestors] POST error:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // PATCH /api/ancestors — update existing ancestor
-router.patch('/', (req, res) => {
+router.patch('/', async (req, res) => {
   const sessionId = req.headers['x-session-id'];
   if (!sessionId) return res.status(400).json({ error: 'Missing X-Session-ID header' });
 
-  const fields = req.body;
-  const ancestor = store.updateAncestor(sessionId, fields);
-
-  if (!ancestor) return res.status(404).json({ error: 'No ancestor found for this session' });
-  res.json({ ancestor });
+  try {
+    const ancestor = await db.updateAncestor(sessionId, req.body);
+    if (!ancestor) return res.status(404).json({ error: 'No ancestor found for this session' });
+    res.json({ ancestor });
+  } catch (err) {
+    console.error('[ancestors] PATCH error:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;
